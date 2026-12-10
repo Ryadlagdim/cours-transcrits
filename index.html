@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>Transcription en direct</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Cpath d='M9 20v-8m7 12V8m7 8v-4' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:#111827;background:#f1f5f9;-webkit-text-size-adjust:100%;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  .app{max-width:820px;margin:0 auto;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:#f8fafc;box-shadow:0 0 0 1px #e2e8f0}
+  header.top{
+    position:sticky;top:0;z-index:20;background:rgba(248,250,252,.97);
+    border-bottom:1px solid #e2e8f0;padding:14px 16px 10px;
+    padding-top:calc(14px + env(safe-area-inset-top));
+  }
+  .bar{display:flex;align-items:flex-start;gap:12px;justify-content:space-between}
+  h1{font-size:19px;line-height:1.25;margin:0 0 2px;letter-spacing:-.01em}
+  .sub{margin:0;font-size:13px;color:#475569;max-width:52ch}
+  .badge{
+    flex:none;font-size:12px;font-weight:600;padding:5px 10px;border-radius:999px;
+    border:1px solid transparent;white-space:nowrap;
+  }
+  .badge-idle{background:#e2e8f0;color:#334155}
+  .badge-live{background:#dcfce7;color:#166534;border-color:#bbf7d0}
+  .badge-paused{background:#fef3c7;color:#92400e;border-color:#fde68a}
+  .badge-error{background:#fee2e2;color:#991b1b;border-color:#fecaca}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#16a34a;margin-right:6px;vertical-align:1px;animation:pulse 1.4s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+  .controls{display:flex;gap:8px;margin-top:12px}
+  button{font:inherit;cursor:pointer;border-radius:12px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;
+    padding:12px 16px;min-height:48px;font-weight:600;transition:background .15s,transform .05s;touch-action:manipulation}
+  button:active:not(:disabled){transform:scale(.99)}
+  button:disabled{opacity:.45;cursor:default}
+  .btn-primary{flex:1;background:#0f766e;border-color:#0f766e;color:#fff;font-size:17px}
+  .btn-primary:hover:not(:disabled){background:#0d655e}
+  .controls button:not(.btn-primary){flex:0 0 auto}
+  .alert{
+    margin-top:10px;background:#dc2626;color:#fff;border-radius:12px;padding:12px 14px;
+    display:flex;flex-direction:column;gap:2px;font-size:15px;
+  }
+  .alert strong{font-size:17px;letter-spacing:.01em}
+  .alert span{font-size:13px;opacity:.95;overflow-wrap:anywhere}
+  .alert.flash{animation:flash .7s steps(1) infinite}
+  @keyframes flash{0%,49%{background:#dc2626}50%,100%{background:#7f1d1d}}
+  main{flex:1;padding:16px;display:flex;flex-direction:column;gap:14px}
+  .note{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;font-size:13.5px;color:#334155}
+  .note b{color:#0f172a}
+  .note p{margin:0}
+  .note p+p{margin-top:6px}
+  .meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:#64748b}
+  .transcript{display:flex;flex-direction:column;gap:2px}
+  .seg{display:flex;gap:10px;padding:8px 12px;background:#fff;border:1px solid #e8eef4;border-radius:10px;overflow-wrap:anywhere}
+  .seg .t{flex:none;font-variant-numeric:tabular-nums;font-size:12px;color:#64748b;padding-top:3px;min-width:58px}
+  .seg p{margin:0;font-size:15.5px}
+  .seg.interim{background:#f8fafc;border-style:dashed;color:#64748b}
+  .seg.alarm{background:#fef2f2;border-color:#fecaca}
+  .seg.alarm .t{color:#b91c1c;font-weight:700}
+  .empty{margin:0;padding:22px 4px;color:#94a3b8;font-size:14px;text-align:center}
+  footer.actions{
+    position:sticky;bottom:0;z-index:15;background:rgba(248,250,252,.97);border-top:1px solid #e2e8f0;
+    padding:10px 16px;padding-bottom:calc(10px + env(safe-area-inset-bottom));
+    display:grid;grid-template-columns:1fr 1fr;gap:8px;
+  }
+  footer.actions button{font-size:14px;padding:10px 12px;min-height:44px}
+  .settings{border-top:1px solid #e2e8f0;background:#fff;padding:0 16px 18px}
+  .settings summary{cursor:pointer;padding:14px 0;font-weight:600;font-size:14px;color:#0f172a;list-style:none}
+  .settings summary::-webkit-details-marker{display:none}
+  .settings summary::after{content:"+";float:right;color:#64748b}
+  .settings[open] summary::after{content:"–"}
+  .field{display:block;margin:0 0 14px}
+  .field>span{display:block;font-size:13px;font-weight:600;color:#334155;margin-bottom:6px}
+  .field input[type=text],.field select{
+    width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f172a
+  }
+  .field small{display:block;margin-top:5px;color:#64748b;font-size:12px}
+  .switch{display:flex;align-items:center;gap:10px;font-size:14px;color:#334155;margin-bottom:14px}
+  .switch input{width:20px;height:20px;accent-color:#0f766e}
+  .toast{
+    position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    background:#0f172a;color:#fff;padding:10px 16px;border-radius:999px;font-size:13.5px;z-index:40;
+    opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100% - 32px);text-align:center
+  }
+  .toast.show{opacity:1}
+  .warn{background:#fffbeb;border-color:#fde68a;color:#92400e}
+  @media (min-width:700px){
+    header.top{padding:18px 22px 12px}
+    main{padding:20px 22px}
+    h1{font-size:21px}
+    .controls button:not(.btn-primary){flex:0 0 auto;min-width:110px}
+    footer.actions{grid-template-columns:repeat(4,1fr);padding:12px 22px}
+    .seg p{font-size:16px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="bar">
+      <div>
+        <h1>Transcription en direct</h1>
+        <p class="sub">Le cours s'écrit tout seul, et une alarme sonne quand le prof fait l'appel ou dit ton nom.</p>
+      </div>
+      <span id="badge" class="badge badge-idle">Arrêté</span>
+    </div>
+    <div class="controls">
+      <button id="btnStart" class="btn-primary" type="button">Démarrer</button>
+      <button id="btnPause" type="button" disabled>Pause</button>
+      <button id="btnStop" type="button" disabled>Arrêter</button>
+    </div>
+    <div id="alertBanner" class="alert" hidden>
+      <strong id="alertTitle">APPEL EN COURS</strong>
+      <span id="alertReason"></span>
+    </div>
+  </header>
+
+  <main>
+    <section class="note" id="note">
+      <p><b>Comment ça écoute :</b> par le micro de cet appareil. Ça n'entre pas dans Meet, Zoom ou Teams tout seul.</p>
+      <p>Pour un cours en ligne : mets le son des haut-parleurs (ou pose le téléphone près de l'ordi). Sur ordinateur, un casque suffit si le micro l'entend.</p>
+      <p><b>Vie privée :</b> la reconnaissance est faite par Chrome, qui envoie l'audio au service vocal de Google le temps de la transcription. Le texte, lui, reste dans cette page : rien n'est envoyé à nous, et rien n'est publié.</p>
+    </section>
+
+    <div class="meta">
+      <span id="metaLangue">Langue : français (fr-FR)</span>
+      <span id="metaSession" hidden></span>
+      <span id="metaSegments" hidden></span>
+    </div>
+
+    <section class="transcript" id="transcript" aria-live="polite" aria-label="Transcription"></section>
+    <p class="empty" id="empty">Rien encore. Appuie sur <b>Démarrer</b>, puis laisse la page ouverte pendant le cours.</p>
+  </main>
+
+  <footer class="actions">
+    <button id="btnCopy" type="button">Copier</button>
+    <button id="btnCopyAi" type="button">Copier pour résumé IA</button>
+    <button id="btnExport" type="button">Télécharger .txt</button>
+    <button id="btnClear" type="button">Effacer</button>
+  </footer>
+
+  <details class="settings">
+    <summary>Réglages et test de l'alarme</summary>
+    <label class="field"><span>Langue parlée en cours</span>
+      <select id="selLang">
+        <option value="fr-FR">Français (fr-FR)</option>
+        <option value="en-US">Anglais (en-US)</option>
+        <option value="ar-MA">Arabe (ar-MA)</option>
+      </select>
+      <small>Le français est le plus fiable. La reconnaissance arabe de Chrome est plus faible.</small>
+    </label>
+    <label class="field"><span>Ton nom, comme le prof pourrait le dire</span>
+      <input id="inpNames" type="text" autocomplete="off" spellcheck="false" value="Ryad, Riad, Riadh, Riyad, Rayad, Lagdim, Laghdim, Soussi">
+      <small>Séparés par des virgules. Les petites fautes de reconnaissance sont tolérées, et les variantes arabes (رياض, لكديم, سوسي) sont surveillées d'office.</small>
+    </label>
+    <label class="switch"><input id="chkAlert" type="checkbox" checked> Alarme quand l'appel commence ou quand on dit ton nom</label>
+    <label class="switch"><input id="chkVibrate" type="checkbox" checked> Vibreur (téléphone)</label>
+    <button id="btnTestAlert" type="button">Tester l'alarme</button>
+  </details>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   DETECTION START - pure logic, no DOM (tested separately)
+   ============================================================ */
+
+var DETECT_DEFAULTS = {
+  strong: [
+    "appel", "faire l appel", "l appel", "passer l appel", "je fais l appel",
+    "on commence par l appel", "presence", "presences", "feuille de presence",
+    "noter les presences", "marquer la presence", "marquer les presences",
+    "prendre les presences", "noter la presence", "verifier qui est la",
+    "attendance", "take attendance", "taking attendance", "roll call",
+    "mark the attendance", "call the names",
+    "حضور", "الحضور", "تسجيل الحضور", "الغياب", "النداء"
+  ],
+  weak: [
+    "absent", "absents", "absente", "absentes", "present", "presents",
+    "presente", "presentes", "ici", "tu es la", "vous etes la", "etes vous la",
+    "il est la", "qui est la", "qui n est pas la", "tout le monde est la",
+    "is here", "are you here", "who is here", "here or not",
+    "sont la", "etes la", "on est la",
+    "غائب", "غائبين", "موجود", "موجودة", "موجودين", "هنا", "اسماء", "الاسماء"
+  ],
+  replies: ["present", "presente", "here", "حاضر", "موجود"],
+  commonFirstNames: [
+    "mohamed", "mohammed", "ahmed", "yassine", "yassin", "omar", "amine",
+    "youssef", "youssouf", "karim", "mehdi", "hamza", "bilal", "reda",
+    "soufiane", "anass", "ayoub", "oussama", "zakaria", "ilias", "adam",
+    "fatima", "salma", "sara", "imane", "iman", "khadija", "aya", "hind",
+    "nadia", "meryem", "mariam", "zineb", "hajar", "soukaina", "racha",
+    "احمد", "محمد", "ياسين", "عمر", "سلمي", "خديجه", "مريم", "ايه",
+    "يوسف", "امين", "هند", "ساره", "زينب", "خالد", "سعيد", "فاطمه"
+  ],
+  scoring: {
+    strongWeight: 3, weakWeight: 1, weakCap: 3,
+    repliesNeeded: 2, repliesBonus: 2,
+    runNeeded: 3, runBonus: 3, threshold: 3
+  },
+  windowSeconds: 45
+};
+
+var AR_MARKS = /[\u0610-\u061A\u064B-\u065F\u0670\u0640]/g;
+var AR_MAP = { "\u0623": "\u0627", "\u0625": "\u0627", "\u0622": "\u0627",
+               "\u0671": "\u0627", "\u0649": "\u064A", "\u0626": "\u064A",
+               "\u0624": "\u0648", "\u0629": "\u0647" };
+
+function normalizeText(text) {
+  var t = String(text || "").toLowerCase();
+  t = t.replace(AR_MARKS, "");
+  t = t.replace(/[\u0623\u0625\u0622\u0671\u0649\u0626\u0624\u0629]/g, function (c) { return AR_MAP[c]; });
+  t = t.normalize ? t.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : t;
+  t = t.replace(/[^\p{L}\p{N}]+/gu, " ");
+  return t.replace(/\s+/g, " ").trim();
+}
+
+function containsPhrase(phrase, normText) {
+  if (!phrase) { return false; }
+  return (" " + normText + " ").indexOf(" " + phrase + " ") !== -1;
+}
+
+function dedupePhrases(list) {
+  var sorted = list.slice().sort(function (a, b) { return b.length - a.length; });
+  var out = [];
+  for (var i = 0; i < sorted.length; i++) {
+    var kept = false;
+    for (var j = 0; j < out.length; j++) {
+      if (out[j].indexOf(sorted[i]) !== -1) { kept = true; break; }
+    }
+    if (!kept) { out.push(sorted[i]); }
+  }
+  return out;
+}
+
+function boundedLevenshtein(a, b, maxD) {
+  if (Math.abs(a.length - b.length) > maxD) { return maxD + 1; }
+  var prev = [];
+  for (var j = 0; j <= b.length; j++) { prev.push(j); }
+  for (var i = 1; i <= a.length; i++) {
+    var cur = [i];
+    var rowMin = i;
+    for (var k = 1; k <= b.length; k++) {
+      var v = Math.min(prev[k] + 1, cur[k - 1] + 1, prev[k - 1] + (a.charAt(i - 1) === b.charAt(k - 1) ? 0 : 1));
+      cur.push(v);
+      if (v < rowMin) { rowMin = v; }
+    }
+    if (rowMin > maxD) { return maxD + 1; }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+function nameMatch(token, name) {
+  if (token === name) { return true; }
+  if (!token || !name) { return false; }
+  if (Math.min(token.length, name.length) < 4) { return false; }
+  if (Math.abs(token.length - name.length) > 2) { return false; }
+  if (token.slice(0, 2) !== name.slice(0, 2)) { return false; }
+  if (token.charAt(token.length - 1) !== name.charAt(name.length - 1)) { return false; }
+  var budget = name.length <= 5 ? 1 : 2;
+  return boundedLevenshtein(token, name, budget) <= budget;
+}
+
+function Detector(options) {
+  var cfg = options || {};
+  var sc = cfg.scoring || DETECT_DEFAULTS.scoring;
+  this.strongW = sc.strongWeight;
+  this.weakW = sc.weakWeight;
+  this.weakCap = sc.weakCap;
+  this.repliesNeeded = sc.repliesNeeded;
+  this.repliesBonus = sc.repliesBonus;
+  this.runNeeded = sc.runNeeded;
+  this.runBonus = sc.runBonus;
+  this.threshold = sc.threshold;
+  this.windowSeconds = cfg.windowSeconds || DETECT_DEFAULTS.windowSeconds;
+  this.names = (cfg.names || []).map(normalizeText).filter(Boolean);
+  this.strong = (cfg.strong || DETECT_DEFAULTS.strong).map(normalizeText).filter(Boolean);
+  this.weak = (cfg.weak || DETECT_DEFAULTS.weak).map(normalizeText).filter(Boolean);
+  this.replies = (cfg.replies || DETECT_DEFAULTS.replies).map(normalizeText).filter(Boolean);
+  this.firstNames = {};
+  (cfg.commonFirstNames || DETECT_DEFAULTS.commonFirstNames).forEach(function (n) {
+    this.firstNames[normalizeText(n)] = true;
+  }, this);
+  this.window = [];
+  this.replyMarks = [];
+  this.streak = [];
+}
+
+Detector.prototype.setNames = function (names) {
+  this.names = (names || []).map(normalizeText).filter(Boolean);
+};
+
+Detector.prototype.findNames = function (normText) {
+  var tokens = normText ? normText.split(" ") : [];
+  var hits = [];
+  for (var i = 0; i < tokens.length; i++) {
+    for (var j = 0; j < this.names.length; j++) {
+      if (nameMatch(tokens[i], this.names[j])) {
+        hits.push(tokens[i] === this.names[j] ? tokens[i] : tokens[i] + "~" + this.names[j]);
+      }
+    }
+  }
+  return hits;
+};
+
+Detector.prototype.prune = function (ts) {
+  var cutoff = ts - this.windowSeconds;
+  [this.window, this.replyMarks, this.streak].forEach(function (dq) {
+    while (dq.length && dq[0].ts < cutoff) { dq.shift(); }
+  });
+};
+
+Detector.prototype.feed = function (text, ts) {
+  var now = typeof ts === "number" ? ts : Date.now() / 1000;
+  var norm = normalizeText(text);
+  var names = this.findNames(norm);
+  var self = this;
+  var strong = dedupePhrases(this.strong.filter(function (k) { return containsPhrase(k, norm); }));
+  var weak = this.weak.filter(function (k) { return containsPhrase(k, norm); });
+
+  this.window.push({ ts: now, strong: strong, weak: weak });
+  if (this.replies.some(function (r) { return containsPhrase(r, norm); })) {
+    this.replyMarks.push({ ts: now });
+  }
+  var tokens = norm ? norm.split(" ") : [];
+  var looksLikeName = tokens.length > 0 && tokens.length <= 4 &&
+    tokens.some(function (t) { return self.firstNames[t] === true; });
+  this.streak.push({ ts: now, name: looksLikeName });
+  this.prune(now);
+
+  var allStrong = {};
+  var weakCount = 0;
+  var weakDistinct = {};
+  this.window.forEach(function (w) {
+    w.strong.forEach(function (s) { allStrong[s] = true; });
+    w.weak.forEach(function (x) { weakCount++; weakDistinct[x] = true; });
+  });
+  var strongList = Object.keys(allStrong);
+  var weakList = Object.keys(weakDistinct);
+  var score = this.strongW * strongList.length + this.weakW * Math.min(weakCount, this.weakCap);
+  var replies = this.replyMarks.length >= this.repliesNeeded;
+  if (replies) { score += this.repliesBonus; }
+  var run = 0;
+  for (var i = this.streak.length - 1; i >= 0; i--) {
+    if (!this.streak[i].name) { break; }
+    run++;
+  }
+  var nameRun = run >= this.runNeeded;
+  if (nameRun) { score += this.runBonus; }
+
+  var kind = null;
+  var reason = "";
+  if (names.length) {
+    kind = "name";
+    reason = "Nom entendu : " + names.join(", ");
+  } else if (score >= this.threshold) {
+    kind = "score";
+    var parts = [];
+    if (strongList.length) { parts.push("phrases : " + strongList.join(", ")); }
+    if (weakList.length) { parts.push("mots : " + weakList.join(", ")); }
+    if (replies) { parts.push("réponses « présent » x" + this.replyMarks.length); }
+    if (nameRun) { parts.push("liste de noms x" + run); }
+    reason = "Appel probable (score " + score + ") — " + parts.join(" ; ");
+  }
+  return { alarm: kind !== null, kind: kind, names: names, score: score, reason: reason, norm: norm };
+};
+
+/* ============================================================
+   DETECTION END
+   ============================================================ */
+</script>
+<script>
+"use strict";
+(function () {
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  var els = {
+    badge: document.getElementById("badge"),
+    btnStart: document.getElementById("btnStart"),
+    btnPause: document.getElementById("btnPause"),
+    btnStop: document.getElementById("btnStop"),
+    banner: document.getElementById("alertBanner"),
+    alertTitle: document.getElementById("alertTitle"),
+    alertReason: document.getElementById("alertReason"),
+    transcript: document.getElementById("transcript"),
+    empty: document.getElementById("empty"),
+    metaLangue: document.getElementById("metaLangue"),
+    metaSession: document.getElementById("metaSession"),
+    metaSegments: document.getElementById("metaSegments"),
+    btnCopy: document.getElementById("btnCopy"),
+    btnCopyAi: document.getElementById("btnCopyAi"),
+    btnExport: document.getElementById("btnExport"),
+    btnClear: document.getElementById("btnClear"),
+    selLang: document.getElementById("selLang"),
+    inpNames: document.getElementById("inpNames"),
+    chkAlert: document.getElementById("chkAlert"),
+    chkVibrate: document.getElementById("chkVibrate"),
+    btnTestAlert: document.getElementById("btnTestAlert"),
+    toast: document.getElementById("toast"),
+    note: document.getElementById("note")
+  };
+
+  var STORE_KEY = "ml.settings.v1";
+  var settings = { lang: "fr-FR", names: els.inpNames.value, alert: true, vibrate: true };
+  try {
+    var saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    if (saved && typeof saved === "object") {
+      if (saved.lang) { settings.lang = saved.lang; }
+      if (typeof saved.names === "string") { settings.names = saved.names; }
+      if (typeof saved.alert === "boolean") { settings.alert = saved.alert; }
+      if (typeof saved.vibrate === "boolean") { settings.vibrate = saved.vibrate; }
+    }
+  } catch (e) { /* storage can be blocked; defaults are fine */ }
+
+  function saveSettings() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(settings)); } catch (e) { /* ignore */ }
+  }
+
+  var segments = [];
+  var state = "idle"; // idle | listening | paused | error
+  var rec = null;
+  var restartTimer = null;
+  var lastRestart = 0;
+  var interimEl = null;
+  var interimText = "";
+  var startedAt = null;
+  var endedAt = null;
+  var det = new Detector({
+    names: detNames(),
+    windowSeconds: 45
+  });
+  var lastAlarm = 0;
+  var lastAlarmKind = null;
+  var alertTimer = null;
+  var audioCtx = null;
+  var wakeLock = null;
+
+  // Arabic spellings of the same name, always watched, whatever the field says.
+  var ARABIC_NAME_DEFAULTS = ["\u0631\u064a\u0627\u0636", "\u0644\u0643\u062f\u064a\u0645", "\u0633\u0648\u0633\u064a"];
+
+  function parseNames(raw) {
+    return String(raw || "").split(/[,;\n]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+
+  function detNames() {
+    return parseNames(settings.names).concat(ARABIC_NAME_DEFAULTS);
+  }
+
+  function nowClock() {
+    var d = new Date();
+    return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) + ":" + ("0" + d.getSeconds()).slice(-2);
+  }
+
+  function todayLabel() {
+    return new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  }
+
+  function setState(next, message) {
+    state = next;
+    els.badge.className = "badge " + ({
+      idle: "badge-idle", listening: "badge-live", paused: "badge-paused", error: "badge-error"
+    }[next] || "badge-idle");
+    if (next === "listening") {
+      els.badge.innerHTML = '<span class="dot"></span>En écoute';
+    } else if (next === "paused") {
+      els.badge.textContent = "En pause";
+    } else if (next === "error") {
+      els.badge.textContent = "Problème";
+    } else {
+      els.badge.textContent = "Arrêté";
+    }
+    els.btnStart.disabled = next === "listening";
+    els.btnStart.textContent = next === "paused" ? "Reprendre" : (next === "listening" ? "En cours…" : "Démarrer");
+    els.btnPause.disabled = next !== "listening";
+    els.btnStop.disabled = next === "idle" && segments.length === 0;
+    if (message) { toast(message, 5200); }
+  }
+
+  var toastTimer = null;
+  function toast(text, ms) {
+    els.toast.textContent = text;
+    els.toast.classList.add("show");
+    if (toastTimer) { clearTimeout(toastTimer); }
+    toastTimer = setTimeout(function () { els.toast.classList.remove("show"); }, ms || 2600);
+  }
+
+  function renderEmpty() {
+    els.empty.hidden = segments.length > 0;
+  }
+
+  function addSegment(text, isAlarm) {
+    var clean = String(text || "").trim();
+    if (!clean) { return null; }
+    var item = { t: nowClock(), text: clean, alarm: !!isAlarm };
+    segments.push(item);
+    var el = document.createElement("div");
+    el.className = "seg" + (isAlarm ? " alarm" : "");
+    var t = document.createElement("span");
+    t.className = "t";
+    t.textContent = item.t;
+    var p = document.createElement("p");
+    p.textContent = clean;
+    el.appendChild(t);
+    el.appendChild(p);
+    els.transcript.appendChild(el);
+    renderEmpty();
+    updateMeta();
+    return el;
+  }
+
+  function showInterim(text) {
+    interimText = text;
+    if (!text) {
+      if (interimEl) { interimEl.remove(); interimEl = null; }
+      return;
+    }
+    if (!interimEl) {
+      interimEl = document.createElement("div");
+      interimEl.className = "seg interim";
+      var t = document.createElement("span");
+      t.className = "t";
+      t.textContent = "…";
+      var p = document.createElement("p");
+      interimEl.appendChild(t);
+      interimEl.appendChild(p);
+      els.transcript.appendChild(interimEl);
+      renderEmpty();
+    }
+    interimEl.lastChild.textContent = text;
+  }
+
+  function updateMeta() {
+    els.metaLangue.textContent = "Langue : " + langLabel(settings.lang);
+    if (startedAt) {
+      els.metaSession.hidden = false;
+      els.metaSession.textContent = "Session " + startedAt + (endedAt ? " → " + endedAt : "");
+    }
+    if (segments.length) {
+      els.metaSegments.hidden = false;
+      els.metaSegments.textContent = segments.length + (segments.length > 1 ? " phrases" : " phrase");
+    } else {
+      els.metaSegments.hidden = true;
+    }
+  }
+
+  function langLabel(code) {
+    return ({ "fr-FR": "français (fr-FR)", "en-US": "anglais (en-US)", "ar-MA": "arabe (ar-MA)" }[code]) || code;
+  }
+
+  /* ---------- alarm ---------- */
+
+  function ensureAudio() {
+    if (audioCtx) { return audioCtx; }
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) { return null; }
+    try { audioCtx = new Ctx(); } catch (e) { audioCtx = null; }
+    return audioCtx;
+  }
+
+  function beep(seconds) {
+    var ctx = ensureAudio();
+    if (!ctx) { return; }
+    if (ctx.state === "suspended") { ctx.resume(); }
+    var total = seconds || 4;
+    var start = ctx.currentTime;
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.type = "square";
+    gain.gain.value = 0.0001;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    var step = 0.25;
+    for (var i = 0; i * step < total; i++) {
+      osc.frequency.setValueAtTime(i % 2 === 0 ? 880 : 1320, start + i * step);
+      gain.gain.setValueAtTime(i === 0 ? 0.16 : 0.16, start + i * step);
+    }
+    gain.gain.setValueAtTime(0.0001, start + total);
+    osc.start(start);
+    osc.stop(start + total + 0.05);
+  }
+
+  function raiseAlarm(reason, kind) {
+    var now = Date.now();
+    var cooldown = (kind === "name" ? 15000 : 45000);
+    if (now - lastAlarm < cooldown) { return false; }
+    lastAlarm = now;
+    lastAlarmKind = kind;
+    els.alertTitle.textContent = kind === "name" ? "ON T'APPELLE" : "APPEL EN COURS";
+    els.alertReason.textContent = reason;
+    els.banner.hidden = false;
+    els.banner.classList.add("flash");
+    document.title = "⚠ " + els.alertTitle.textContent;
+    beep(5);
+    if (settings.vibrate && navigator.vibrate) {
+      try { navigator.vibrate([400, 150, 400, 150, 900]); } catch (e) { /* ignore */ }
+    }
+    if (alertTimer) { clearTimeout(alertTimer); }
+    alertTimer = setTimeout(function () {
+      els.banner.classList.remove("flash");
+      els.banner.hidden = true;
+      document.title = "Transcription en direct";
+    }, 12000);
+    return true;
+  }
+
+  /* ---------- recognition ---------- */
+
+  function applyFinal(text, ts) {
+    var event = det.feed(text, ts);
+    var rang = false;
+    if (event.alarm && settings.alert) {
+      rang = raiseAlarm(event.reason, event.kind);
+    }
+    // Mark the line red only where the alarm actually rang, or when his name
+    // was heard, so a whole roll-call does not paint every line.
+    addSegment(text, event.alarm && (rang || event.kind === "name"));
+    return event;
+  }
+
+  function startRecognition() {
+    if (!SR) {
+      setState("error", "Ce navigateur ne fait pas la reconnaissance vocale. Ouvre la page dans Chrome.");
+      return;
+    }
+    if (rec) { return; }
+    rec = new SR();
+    rec.lang = settings.lang;
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+
+    rec.onstart = function () {
+      setState("listening");
+    };
+
+    rec.onresult = function (event) {
+      var interim = "";
+      for (var i = event.resultIndex; i < event.results.length; i++) {
+        var res = event.results[i];
+        var txt = res[0] && res[0].transcript ? res[0].transcript : "";
+        if (res.isFinal) {
+          showInterim("");
+          applyFinal(txt);
+        } else {
+          interim += txt;
+        }
+      }
+      if (interim) { showInterim(interim); }
+    };
+
+    rec.onerror = function (event) {
+      var code = event.error || "unknown";
+      if (code === "no-speech" || code === "aborted") { return; }
+      if (code === "not-allowed" || code === "service-not-allowed") {
+        stopRecognition(true);
+        setState("error", "Le micro est refusé. Autorise le micro pour ce site (icône à gauche de l'adresse), puis appuie sur Démarrer.");
+        return;
+      }
+      if (code === "audio-capture") {
+        stopRecognition(true);
+        setState("error", "Aucun micro n'a été trouvé sur cet appareil.");
+        return;
+      }
+      if (code === "network") {
+        toast("La reconnaissance a besoin d'internet : Chrome envoie l'audio à son service vocal.", 6000);
+        return;
+      }
+      if (code === "language-not-supported") {
+        stopRecognition(true);
+        setState("error", "Cette langue n'est pas disponible dans Chrome sur cet appareil.");
+        return;
+      }
+      toast("Reconnaissance interrompue (" + code + ").", 4000);
+    };
+
+    rec.onend = function () {
+      if (state === "listening") {
+        var wait = Math.max(250, 900 - (Date.now() - lastRestart));
+        clearTimeout(restartTimer);
+        restartTimer = setTimeout(function () {
+          lastRestart = Date.now();
+          if (state !== "listening" || !rec) { return; }
+          try { rec.start(); } catch (e) { /* already started */ }
+        }, wait);
+      }
+    };
+
+    try {
+      rec.start();
+      setState("listening");
+    } catch (e) {
+      setState("error", "Impossible de démarrer le micro : " + (e && e.message ? e.message : e));
+      rec = null;
+    }
+  }
+
+  function stopRecognition(hard) {
+    clearTimeout(restartTimer);
+    restartTimer = null;
+    var old = rec;
+    rec = null;
+    if (old) {
+      old.onend = null;
+      old.onresult = null;
+      old.onerror = null;
+      try { hard ? old.abort() : old.stop(); } catch (e) { /* ignore */ }
+    }
+    showInterim("");
+  }
+
+  async function requestWakeLock() {
+    try {
+      if (navigator.wakeLock && !wakeLock) {
+        wakeLock = await navigator.wakeLock.request("screen");
+        wakeLock.addEventListener("release", function () { wakeLock = null; });
+      }
+    } catch (e) { /* not supported or refused: fine */ }
+  }
+
+  function releaseWakeLock() {
+    try { if (wakeLock) { wakeLock.release(); } } catch (e) { /* ignore */ }
+    wakeLock = null;
+  }
+
+  function start() {
+    ensureAudio();
+    if (audioCtx && audioCtx.state === "suspended") { audioCtx.resume(); }
+    if (!startedAt) { startedAt = nowClock(); endedAt = null; }
+    setState("listening");
+    startRecognition();
+    requestWakeLock();
+    updateMeta();
+  }
+
+  function pause() {
+    if (state !== "listening") { return; }
+    setState("paused");
+    stopRecognition(false);
+    releaseWakeLock();
+  }
+
+  function stop() {
+    if (state === "listening" || state === "paused") { endedAt = nowClock(); }
+    setState("idle");
+    stopRecognition(false);
+    releaseWakeLock();
+    updateMeta();
+  }
+
+  /* ---------- output ---------- */
+
+  function transcriptBody() {
+    return segments.map(function (s) { return "[" + s.t + "] " + s.text; }).join("\n");
+  }
+
+  function transcriptFile() {
+    var head = "Transcription du " + todayLabel() + "\n" +
+      "Langue : " + langLabel(settings.lang) + "\n" +
+      "Début : " + (startedAt || "—") + (endedAt ? " · Fin : " + endedAt : "") + "\n" +
+      "Phrases : " + segments.length + "\n" +
+      "------------------------------------------------------------\n\n";
+    return head + transcriptBody() + "\n";
+  }
+
+  var AI_PROMPT = "Voici la transcription d'un cours. Fais-moi un résumé clair et structuré : les points clés, " +
+    "les notions importantes expliquées simplement, et les devoirs ou choses à retenir.\n\n";
+
+  function copyText(text, okMessage) {
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "readonly");
+      ta.style.position = "fixed";
+      ta.style.top = "-1000px";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      ta.remove();
+      toast(ok ? okMessage : "Copie impossible sur ce navigateur. Sélectionne le texte à la main.", 4000);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(okMessage, 2600); }, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function downloadText() {
+    if (!segments.length) { toast("Rien à télécharger pour l'instant.", 2600); return; }
+    var d = new Date();
+    var stamp = d.getFullYear() + ("0" + (d.getMonth() + 1)).slice(-2) + ("0" + d.getDate()).slice(-2) +
+      "-" + ("0" + d.getHours()).slice(-2) + ("0" + d.getMinutes()).slice(-2);
+    var blob = new Blob([transcriptFile()], { type: "text/plain;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "transcription-" + stamp + ".txt";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    toast("Fichier .txt téléchargé.", 2600);
+  }
+
+  /* ---------- events ---------- */
+
+  els.btnStart.addEventListener("click", function () {
+    if (state === "listening") { return; }
+    start();
+  });
+  els.btnPause.addEventListener("click", pause);
+  els.btnStop.addEventListener("click", stop);
+  els.btnCopy.addEventListener("click", function () {
+    if (!segments.length) { toast("Rien à copier pour l'instant.", 2400); return; }
+    copyText(transcriptBody(), "Transcription copiée.");
+  });
+  els.btnCopyAi.addEventListener("click", function () {
+    if (!segments.length) { toast("Rien à copier pour l'instant.", 2400); return; }
+    copyText(AI_PROMPT + transcriptBody(), "Transcription + consigne de résumé copiées.");
+  });
+  els.btnExport.addEventListener("click", downloadText);
+  els.btnClear.addEventListener("click", function () {
+    if (!segments.length) { return; }
+    segments = [];
+    els.transcript.innerHTML = "";
+    interimEl = null;
+    startedAt = null;
+    endedAt = null;
+    els.metaSession.hidden = true;
+    renderEmpty();
+    updateMeta();
+    toast("Transcription effacée.", 2200);
+  });
+  els.selLang.addEventListener("change", function () {
+    settings.lang = els.selLang.value;
+    saveSettings();
+    updateMeta();
+    if (state === "listening") {
+      stopRecognition(false);
+      setTimeout(startRecognition, 200);
+      toast("Langue changée : " + langLabel(settings.lang), 2600);
+    }
+  });
+  els.inpNames.addEventListener("change", function () {
+    settings.names = els.inpNames.value;
+    det.setNames(detNames());
+    saveSettings();
+    toast("Noms mis à jour.", 2200);
+  });
+  els.chkAlert.addEventListener("change", function () {
+    settings.alert = els.chkAlert.checked;
+    saveSettings();
+  });
+  els.chkVibrate.addEventListener("change", function () {
+    settings.vibrate = els.chkVibrate.checked;
+    saveSettings();
+  });
+  els.btnTestAlert.addEventListener("click", function () {
+    lastAlarm = 0;
+    raiseAlarm("Test : c'est comme ça que l'alarme sonnera pendant l'appel.", "score");
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && state === "listening") { requestWakeLock(); }
+  });
+  window.addEventListener("beforeunload", function (e) {
+    if (segments.length) {
+      e.preventDefault();
+      e.returnValue = "";
+      return "";
+    }
+    return undefined;
+  });
+
+  /* ---------- boot ---------- */
+
+  els.selLang.value = settings.lang;
+  els.inpNames.value = settings.names;
+  els.chkAlert.checked = settings.alert;
+  els.chkVibrate.checked = settings.vibrate;
+  det.setNames(detNames());
+  updateMeta();
+  renderEmpty();
+
+  if (!SR) {
+    els.btnStart.disabled = true;
+    var warn = document.createElement("p");
+    warn.className = "warn";
+    warn.innerHTML = "<b>Ce navigateur ne sait pas transcrire en direct.</b> Ouvre cette page dans Chrome, sur Android ou sur ordinateur. Firefox et Safari n'ont pas cette fonction.";
+    els.note.appendChild(warn);
+  } else if (!window.isSecureContext) {
+    var warn2 = document.createElement("p");
+    warn2.className = "warn";
+    warn2.innerHTML = "<b>Le micro demande une adresse https.</b> Ouverte depuis un fichier local, cette page ne pourra pas écouter.";
+    els.note.appendChild(warn2);
+  }
+
+  // Small hook so the page can be exercised in an automated browser.
+  window.__ml = {
+    state: function () { return state; },
+    segments: function () { return segments.slice(); },
+    applyFinal: applyFinal,
+    start: start,
+    pause: pause,
+    stop: stop,
+    file: transcriptFile,
+    detector: function () { return det; }
+  };
+})();
+</script>
+</body>
+</html>
